@@ -3,10 +3,10 @@
 module VehicleSmartTargeting.Garage
 
 import VehicleSmartTargeting.*
-import GarageCore.*
-import GarageCore.Bridge.*
-import GarageCore.Screens.*
-import GarageCore.UI.*
+import Garage.*
+import Garage.Economy.*
+import Garage.Services.*
+import Garage.UI.*
 import Codeware.UI.*
 
 // What is for sale and what it costs.
@@ -49,8 +49,6 @@ public abstract class TargetingCatalog {
 }
 
 public class TargetingScreen extends GarageScreen {
-  private let m_screenManager: wref<ScreenManager>;
-  private let m_root: wref<inkCanvas>;
   private let m_vehicleText: wref<inkText>;
   private let m_balanceText: wref<inkText>;
   private let m_smartText: wref<inkText>;
@@ -58,47 +56,25 @@ public class TargetingScreen extends GarageScreen {
   private let m_smartBtn: ref<SimpleButton>;
   private let m_gimbalBtn: ref<SimpleButton>;
 
-  public func SetScreenManager(manager: ref<ScreenManager>) -> Void {
-    this.m_screenManager = manager;
-  }
-
   protected cb func OnCreate() {
-    let root = new inkCanvas();
-    root.SetName(n"vstTargetingScreen");
-    root.SetAnchor(inkEAnchor.Fill);
-    root.SetVisible(false);
+    super.OnCreate();
+    let root = this.GetRootWidget() as inkCanvas;
+    this.BuildChrome(root, true, UTF8StrUpper(TargetingText("VehicleSmartTargetingGarage-Title")), "", 0);
 
-    this.CreateBackButton(root);
-    this.CreateTitle(root, UTF8StrUpper(TargetingText("VehicleSmartTargetingGarage-Title")), 60.0);
-
-    let column = new inkVerticalPanel();
-    column.SetName(n"vstColumn");
-    column.SetAnchor(inkEAnchor.Centered);
-    column.SetAnchorPoint(new Vector2(0.5, 0.5));
+    let column = this.BodyColumn(n"vstColumn");
     column.SetChildMargin(new inkMargin(0.0, 12.0, 0.0, 12.0));
-    column.Reparent(root);
 
-    this.m_vehicleText = this.AddText(column, n"vstVehicle", 48, n"Bold", GarageColors.AccentBlue());
-    this.m_balanceText = this.AddText(column, n"vstBalance", 30, n"Regular", GarageColors.AccentBlue());
-    this.m_smartText = this.AddText(column, n"vstSmartText", 36, n"Regular", new HDRColor(1.0, 0.81, 0.06, 1.0));
+    this.m_vehicleText = this.AddText(column, n"vstVehicle", EGarageText.Hero, GarageColors.AccentBlue());
+    this.m_balanceText = this.AddText(column, n"vstBalance", EGarageText.Body, GarageColors.AccentBlue());
+    this.m_smartText = this.AddText(column, n"vstSmartText", EGarageText.Section, GarageColors.Gold());
     this.m_smartBtn = this.CreateStandardButton(n"vstSmartBtn", this.ButtonText("Install"), 300.0, this.AddButtonHolder(column, n"vstSmartHolder"), n"OnSmartClick");
-    this.m_gimbalText = this.AddText(column, n"vstGimbalText", 36, n"Regular", new HDRColor(1.0, 0.81, 0.06, 1.0));
+    this.m_gimbalText = this.AddText(column, n"vstGimbalText", EGarageText.Section, GarageColors.Gold());
     this.m_gimbalBtn = this.CreateStandardButton(n"vstGimbalBtn", this.ButtonText("Install"), 300.0, this.AddButtonHolder(column, n"vstGimbalHolder"), n"OnGimbalClick");
-
-    this.m_root = root;
-    this.SetRootWidget(root);
   }
 
-  private func AddText(parent: ref<inkCompoundWidget>, name: CName, size: Int32, style: CName, tint: HDRColor) -> ref<inkText> {
-    let text = new inkText();
-    text.SetName(name);
-    text.SetText("");
-    text.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-    text.SetFontStyle(style);
-    text.SetFontSize(size);
+  private func AddText(parent: ref<inkCompoundWidget>, name: CName, role: EGarageText, tint: HDRColor) -> ref<inkText> {
+    let text = GarageWidgets.Text(name, role, "", parent);
     text.SetTintColor(tint);
-    text.SetHorizontalAlignment(textHorizontalAlignment.Center);
-    text.Reparent(parent);
     return text;
   }
 
@@ -118,30 +94,24 @@ public class TargetingScreen extends GarageScreen {
   // One of the upgrade lines, with the upgrade's name and a price filled in.
   private func LineText(name: String, label: String, price: Int32) -> String {
     let text = TargetingText("VehicleSmartTargetingGarage-" + name);
-    return StrReplace(StrReplace(text, "{NAME}", label), "{PRICE}", FormatPrice(price));
+    return StrReplace(StrReplace(text, "{NAME}", label), "{PRICE}", GarageText.Price(price));
   }
 
   public func Show() -> Void {
-    this.m_isVisible = true;
-    this.m_root.SetVisible(true);
+    super.Show();
     this.Populate();
-  }
-
-  public func Hide() -> Void {
-    this.m_isVisible = false;
-    this.m_root.SetVisible(false);
   }
 
   // The vehicle in the garage, if it is one that can be fitted.
   private func GetFittableVehicle() -> wref<VehicleObject> {
-    let settings = GarageSettings.GetInstance(this.GetGameInstance());
-    if !IsDefined(settings) || !IsDefined(settings.garageVehicle) {
+    let ctx = GarageApi.Context();
+    if !IsDefined(ctx) || !IsDefined(ctx.vehicle) {
       return null;
     }
-    if !settings.garageVehicle.IsPlayerVehicle() || !TargetingCatalog.HasMountedGuns(settings.garageVehicle) {
+    if !ctx.isOwned || !TargetingCatalog.HasMountedGuns(ctx.vehicle) {
       return null;
     }
-    return settings.garageVehicle;
+    return ctx.vehicle;
   }
 
   // What pressing the button would cost: nothing to remove, the fee to refit, else full price.
@@ -157,15 +127,14 @@ public class TargetingScreen extends GarageScreen {
   }
 
   private func Populate() -> Void {
-    let settings = GarageSettings.GetInstance(this.GetGameInstance());
     let vehicle = this.GetFittableVehicle();
-    let balance = LuaBridge.GetPlayerMoney();
-    if IsDefined(vehicle) && IsDefined(settings) {
-      this.m_vehicleText.SetText(settings.sellVehicleDisplayName);
+    let balance = GarageApi.Balance();
+    if IsDefined(vehicle) {
+      this.m_vehicleText.SetText(GarageApi.Context().vehicleDisplayName);
     } else {
       this.m_vehicleText.SetText(TargetingText("VehicleSmartTargetingGarage-NoGuns"));
     }
-    this.m_balanceText.SetText(StrReplace(TargetingText("VehicleSmartTargetingGarage-Balance"), "{AMOUNT}", FormatPrice(balance)));
+    this.m_balanceText.SetText(StrReplace(TargetingText("VehicleSmartTargetingGarage-Balance"), "{AMOUNT}", GarageText.Price(balance)));
     this.PopulateRow(vehicle, VSTFeature.SmartLock, balance, this.m_smartText, this.m_smartBtn);
     this.PopulateRow(vehicle, VSTFeature.GimbalAim, balance, this.m_gimbalText, this.m_gimbalBtn);
   }
@@ -178,21 +147,21 @@ public class TargetingScreen extends GarageScreen {
     let btnRoot: wref<inkWidget>;
     if !IsDefined(vehicle) {
       line.SetText(this.LineText("ForSale", label, TargetingCatalog.Price(feature)));
-      btn.SetText(this.ButtonText("Install"));
+      SetButtonText(btn, this.ButtonText("Install"));
     } else {
       installs = VSTInstallSystem.Get(vehicle.GetGame());
       cost = this.CostOf(vehicle, feature);
       if installs.IsInstalled(vehicle.GetRecordID(), feature) {
         line.SetText(this.LineText("Installed", label, 0));
-        btn.SetText(this.ButtonText("Remove"));
+        SetButtonText(btn, this.ButtonText("Remove"));
         usable = true;
       } else {
         if installs.IsOwned(vehicle.GetRecordID(), feature) {
           line.SetText(this.LineText("RefitFor", label, cost));
-          btn.SetText(this.ButtonText("Refit"));
+          SetButtonText(btn, this.ButtonText("Refit"));
         } else {
           line.SetText(this.LineText("ForSale", label, cost));
-          btn.SetText(this.ButtonText("Install"));
+          SetButtonText(btn, this.ButtonText("Install"));
         }
         usable = balance >= cost;
       }
@@ -205,6 +174,8 @@ public class TargetingScreen extends GarageScreen {
   }
 
   // Removes the upgrade if it is fitted; otherwise charges for it and fits it.
+  // Garage's Charge takes the eddies, pays them into this garage's cash and
+  // tells V why if it fails.
   private func Act(feature: VSTFeature) -> Void {
     let vehicle = this.GetFittableVehicle();
     let installs: ref<VSTInstallSystem>;
@@ -217,9 +188,9 @@ public class TargetingScreen extends GarageScreen {
       installs.Remove(vehicle.GetRecordID(), feature);
     } else {
       cost = this.CostOf(vehicle, feature);
-      if LuaBridge.GetPlayerMoney() >= cost && TargetingBridge.Charge(cost) {
+      if IsDefined(GarageApi.Charge(cost, n"vst_targeting")) {
         installs.Install(vehicle.GetRecordID(), feature);
-        TargetingBridge.Complete(StrReplace(TargetingText("VehicleSmartTargetingGarage-Fitted"), "{NAME}", TargetingCatalog.Label(feature)));
+        GarageApi.Notify(StrReplace(TargetingText("VehicleSmartTargetingGarage-Fitted"), "{NAME}", TargetingCatalog.Label(feature)), "", cost);
       }
     }
     // Stay on the screen so the other upgrade can be bought in the same visit.
@@ -233,14 +204,6 @@ public class TargetingScreen extends GarageScreen {
 
   protected cb func OnGimbalClick(widget: wref<inkWidget>) -> Bool {
     this.Act(VSTFeature.GimbalAim);
-    return false;
-  }
-
-  // Registered by CreateBackButton
-  protected cb func OnBackClick(widget: wref<inkWidget>) -> Bool {
-    if IsDefined(this.m_screenManager) {
-      this.m_screenManager.GoBack();
-    }
     return false;
   }
 }

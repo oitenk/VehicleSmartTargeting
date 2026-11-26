@@ -126,9 +126,15 @@ jobs:
           if [ "$FILE" = "core" ]; then
             zip -r "$ZIP_NAME" r6
           else
-            (cd garage-addon && zip -r "../$ZIP_NAME" bin r6)
+            (cd garage-addon && zip -r "../$ZIP_NAME" r6)
           fi
           unzip -l "$ZIP_NAME"
+          if [ "$FILE" = "core" ]; then
+            key="r6/scripts/VehicleSmartTargeting/VehicleSmartTargeting.reds"
+          else
+            key="r6/scripts/VehicleSmartTargetingGarage/TargetingAddon.reds"
+          fi
+          unzip -l "$ZIP_NAME" "$key" > /dev/null || { echo "::error::$key is missing from the zip"; exit 1; }
 
       - name: Upload to Nexus Mods
         # v1.0.0-beta.10
