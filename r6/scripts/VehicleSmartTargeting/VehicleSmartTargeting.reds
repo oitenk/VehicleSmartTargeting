@@ -3,6 +3,9 @@
 // already have, and makes their rounds home on the locked target.
 module VehicleSmartTargeting
 
+@if(ModuleExists("ManualGearShift"))
+import ManualGearShift.*
+
 // Player-facing options. With the Mod Settings mod installed they appear in its
 // in-game menu; without it the defaults below apply.
 public class VSTSettings {
@@ -506,6 +509,53 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
       }
     }
   }
+}
+
+// With D.O.P.E. installed and Manual Gear Shift shifting on the mouse wheel, the
+// wheel belongs to the gearbox: it no longer draws the mounted weapons. Alt, 1, 2
+// and holster still do. Every other reason the game draws them is left as it was.
+@wrapMethod(DriveDecisions)
+public const func ToDriverCombatMountedWeapons(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let vehicle: ref<VehicleObject>;
+  let drawn: StateResultBool;
+  let forced: StateResultBool;
+  if !VST_WheelShifts() {
+    return wrappedMethod(stateContext, scriptInterface);
+  }
+  if !scriptInterface.IsActionJustTapped(n"MountedWeapons_NextWeapon") && !scriptInterface.IsActionJustTapped(n"MountedWeapons_PreviousWeapon") {
+    return wrappedMethod(stateContext, scriptInterface);
+  }
+  vehicle = scriptInterface.owner as VehicleObject;
+  if scriptInterface.IsActionJustTapped(n"MountedWeapons_SwitchWeapons")
+    || scriptInterface.IsActionJustTapped(n"MountedWeapons_HolsterWeapon")
+    || scriptInterface.IsActionJustTapped(n"MountedWeapons_WeaponSlot1")
+    || (scriptInterface.IsActionJustTapped(n"MountedWeapons_WeaponSlot2") && IsDefined(vehicle) && vehicle.CanSwitchWeapons()) {
+    return wrappedMethod(stateContext, scriptInterface);
+  }
+  // Only the wheel was used this frame. The game's other reasons to draw still count.
+  drawn = stateContext.GetPermanentBoolParameter(n"drawnWeapon");
+  forced = stateContext.GetTemporaryBoolParameter(n"startVehicleCombat");
+  if Equals(this.GetPuppetVehicleSceneTransition(stateContext), PuppetVehicleState.CombatSeated) || drawn.value || forced.value {
+    return wrappedMethod(stateContext, scriptInterface);
+  }
+  VSTUtils.Log(scriptInterface.executionOwner, "mouse wheel left to the gearbox: weapons not drawn");
+  return false;
+}
+
+@if(ModuleExists("DopeLab") && ModuleExists("ManualGearShift"))
+public func VST_WheelShifts() -> Bool {
+  let settings: ref<ManualGearSettings> = ManualGearSettings.Get();
+  if !IsDefined(settings) || !settings.enabled || !settings.mouseWheelShift {
+    return false;
+  }
+  // Manual Gear Shift only shifts on the wheel in its sequential modes.
+  return Equals(settings.transmissionMode, ETransmissionMode.Sequential)
+    || Equals(settings.transmissionMode, ETransmissionMode.ClutchSequential);
+}
+
+@if(!(ModuleExists("DopeLab") && ModuleExists("ManualGearShift")))
+public func VST_WheelShifts() -> Bool {
+  return false;
 }
 
 // Mounted machine guns normally get the plain Vehicle preset, which never tracks

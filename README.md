@@ -22,6 +22,8 @@ While the mounted guns are out:
 
 These are the game's own mounted-weapon keys, so they follow your key bindings.
 
+With D.O.P.E. installed and Manual Gear Shift set to shift with the mouse wheel, the mouse wheel is left to the gearbox and does not pull out the mounted weapons. Use the keys above instead.
+
 ## Packages
 
 The mod comes in two parts. Each is laid out from the game root, so its folders can be copied into the game directory or zipped for a mod manager.
@@ -56,9 +58,8 @@ Removing an upgrade is free. The refit fee applies when putting back an upgrade 
 
 Requires:
 - The core package
-- [Garage](https://www.nexusmods.com/cyberpunk2077/mods/30297) (VehicleCore and GarageCore)
+- [Garage](https://www.nexusmods.com/cyberpunk2077/mods/30297), the latest version, and what it requires
 - [Codeware](https://github.com/psiberx/cp2077-codeware)
-- [Cyber Engine Tweaks](https://github.com/maximegmd/CyberEngineTweaks)
 
 The add-on will not compile without Garage installed. Removing the add-on makes both modes free again; purchases stay in the save.
 
