@@ -4,9 +4,13 @@
 
 NEW! With D.O.P.E. installed and Manual Gear Shift set to shift with the mouse wheel, the mouse wheel no longer pulls out the mounted weapons, so it is free for changing gear. Alt, 1, 2 and holster work as before. Without that setup nothing changes.
 
-Garage add-on: updated for the latest Garage. The Targeting service now plugs into Garage's own add-on and payment system: what you pay goes into that garage's cash, Garage shows its usual purchase notice, and it tells you if a payment can't go through.
+Updated for game version 2.51.
+
+Garage add-on: updated for Garage 2.0.0, which is now the minimum version. The Targeting service now plugs into Garage's own add-on and payment system: what you pay goes into that garage's cash, Garage shows its usual purchase notice, and it tells you if a payment can't go through.
 
 Garage add-on: the Targeting screen uses Garage's standard header and back button, so it matches the other services.
+
+Garage add-on: upgrades are always saved to the car in V's garage, including when you bring in another copy of a car V owns or one you have just claimed. They work once you call that car.
 
 Garage add-on: Cyber Engine Tweaks is no longer needed for the add-on. If you installed it by hand, you can delete the old `bin\x64\plugins\cyber_engine_tweaks\mods\VehicleSmartTargetingGarage` folder. Mod managers remove it for you.
 

@@ -30,13 +30,23 @@ public abstract class TargetingCatalog {
     return TargetingCatalog.Price(feature) / 10;
   }
 
-  public static func HasMountedGuns(vehicle: wref<VehicleObject>) -> Bool {
-    let record: ref<Vehicle_Record>;
-    let package: wref<VehicleDataPackage_Record>;
-    if !IsDefined(vehicle) {
-      return false;
+  // The car in V's garage that upgrades are bought for, none if V doesn't own this one.
+  // Garage also counts a car as V's when it is another copy of one V owns, or was just
+  // claimed. That copy can have a different record from the car V calls, and the core
+  // looks upgrades up by the car V calls, so they have to be saved under that one.
+  public static func FittedRecord(ctx: ref<GarageContext>) -> TweakDBID {
+    if !IsDefined(ctx) || !ctx.isOwned {
+      return TDBID.None();
     }
-    record = TweakDBInterface.GetVehicleRecord(vehicle.GetRecordID());
+    if GameInstance.GetVehicleSystem(GetGameInstance()).IsVehiclePlayerUnlocked(ctx.vehicleRecord) {
+      return ctx.vehicleRecord;
+    }
+    return ctx.ownedRecord;
+  }
+
+  public static func HasMountedGuns(vehicleRecord: TweakDBID) -> Bool {
+    let record: ref<Vehicle_Record> = TweakDBInterface.GetVehicleRecord(vehicleRecord);
+    let package: wref<VehicleDataPackage_Record>;
     if !IsDefined(record) {
       return false;
     }
@@ -102,34 +112,33 @@ public class TargetingScreen extends GarageScreen {
     this.Populate();
   }
 
-  // The vehicle in the garage, if it is one that can be fitted.
-  private func GetFittableVehicle() -> wref<VehicleObject> {
+  // The vehicle in the garage, if it is one that can be fitted; otherwise none.
+  private func GetFittableRecord() -> TweakDBID {
     let ctx = GarageApi.Context();
+    let record: TweakDBID;
     if !IsDefined(ctx) || !IsDefined(ctx.vehicle) {
-      return null;
+      return TDBID.None();
     }
-    if !ctx.isOwned || !TargetingCatalog.HasMountedGuns(ctx.vehicle) {
-      return null;
-    }
-    return ctx.vehicle;
+    record = TargetingCatalog.FittedRecord(ctx);
+    return TargetingCatalog.HasMountedGuns(record) ? record : TDBID.None();
   }
 
   // What pressing the button would cost: nothing to remove, the fee to refit, else full price.
-  private func CostOf(vehicle: wref<VehicleObject>, feature: VSTFeature) -> Int32 {
-    let installs = VSTInstallSystem.Get(vehicle.GetGame());
-    if installs.IsInstalled(vehicle.GetRecordID(), feature) {
+  private func CostOf(vehicle: TweakDBID, feature: VSTFeature) -> Int32 {
+    let installs = VSTInstallSystem.Get(GetGameInstance());
+    if installs.IsInstalled(vehicle, feature) {
       return 0;
     }
-    if installs.IsOwned(vehicle.GetRecordID(), feature) {
+    if installs.IsOwned(vehicle, feature) {
       return TargetingCatalog.RefitFee(feature);
     }
     return TargetingCatalog.Price(feature);
   }
 
   private func Populate() -> Void {
-    let vehicle = this.GetFittableVehicle();
+    let vehicle = this.GetFittableRecord();
     let balance = GarageApi.Balance();
-    if IsDefined(vehicle) {
+    if TDBID.IsValid(vehicle) {
       this.m_vehicleText.SetText(GarageApi.Context().vehicleDisplayName);
     } else {
       this.m_vehicleText.SetText(TargetingText("VehicleSmartTargetingGarage-NoGuns"));
@@ -139,29 +148,29 @@ public class TargetingScreen extends GarageScreen {
     this.PopulateRow(vehicle, VSTFeature.GimbalAim, balance, this.m_gimbalText, this.m_gimbalBtn);
   }
 
-  private func PopulateRow(vehicle: wref<VehicleObject>, feature: VSTFeature, balance: Int32, line: wref<inkText>, btn: ref<SimpleButton>) -> Void {
+  private func PopulateRow(vehicle: TweakDBID, feature: VSTFeature, balance: Int32, line: wref<inkText>, btn: ref<SimpleButton>) -> Void {
     let label = TargetingCatalog.Label(feature);
     let usable = false;
     let installs: ref<VSTInstallSystem>;
     let cost: Int32;
     let btnRoot: wref<inkWidget>;
-    if !IsDefined(vehicle) {
+    if !TDBID.IsValid(vehicle) {
       line.SetText(this.LineText("ForSale", label, TargetingCatalog.Price(feature)));
-      SetButtonText(btn, this.ButtonText("Install"));
+      GarageWidgets.SetButtonText(btn, this.ButtonText("Install"));
     } else {
-      installs = VSTInstallSystem.Get(vehicle.GetGame());
+      installs = VSTInstallSystem.Get(GetGameInstance());
       cost = this.CostOf(vehicle, feature);
-      if installs.IsInstalled(vehicle.GetRecordID(), feature) {
+      if installs.IsInstalled(vehicle, feature) {
         line.SetText(this.LineText("Installed", label, 0));
-        SetButtonText(btn, this.ButtonText("Remove"));
+        GarageWidgets.SetButtonText(btn, this.ButtonText("Remove"));
         usable = true;
       } else {
-        if installs.IsOwned(vehicle.GetRecordID(), feature) {
+        if installs.IsOwned(vehicle, feature) {
           line.SetText(this.LineText("RefitFor", label, cost));
-          SetButtonText(btn, this.ButtonText("Refit"));
+          GarageWidgets.SetButtonText(btn, this.ButtonText("Refit"));
         } else {
           line.SetText(this.LineText("ForSale", label, cost));
-          SetButtonText(btn, this.ButtonText("Install"));
+          GarageWidgets.SetButtonText(btn, this.ButtonText("Install"));
         }
         usable = balance >= cost;
       }
@@ -177,19 +186,19 @@ public class TargetingScreen extends GarageScreen {
   // Garage's Charge takes the eddies, pays them into this garage's cash and
   // tells V why if it fails.
   private func Act(feature: VSTFeature) -> Void {
-    let vehicle = this.GetFittableVehicle();
+    let vehicle = this.GetFittableRecord();
     let installs: ref<VSTInstallSystem>;
     let cost: Int32;
-    if !IsDefined(vehicle) {
+    if !TDBID.IsValid(vehicle) {
       return;
     }
-    installs = VSTInstallSystem.Get(vehicle.GetGame());
-    if installs.IsInstalled(vehicle.GetRecordID(), feature) {
-      installs.Remove(vehicle.GetRecordID(), feature);
+    installs = VSTInstallSystem.Get(GetGameInstance());
+    if installs.IsInstalled(vehicle, feature) {
+      installs.Remove(vehicle, feature);
     } else {
       cost = this.CostOf(vehicle, feature);
       if IsDefined(GarageApi.Charge(cost, n"vst_targeting")) {
-        installs.Install(vehicle.GetRecordID(), feature);
+        installs.Install(vehicle, feature);
         GarageApi.Notify(StrReplace(TargetingText("VehicleSmartTargetingGarage-Fitted"), "{NAME}", TargetingCatalog.Label(feature)), "", cost);
       }
     }

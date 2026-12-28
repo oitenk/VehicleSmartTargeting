@@ -58,7 +58,7 @@ Removing an upgrade is free. The refit fee applies when putting back an upgrade 
 
 Requires:
 - The core package
-- [Garage](https://www.nexusmods.com/cyberpunk2077/mods/30297), the latest version, and what it requires
+- [Garage](https://www.nexusmods.com/cyberpunk2077/mods/30297) 2.0.0 or newer, and what it requires
 - [Codeware](https://github.com/psiberx/cp2077-codeware)
 
 The add-on will not compile without Garage installed. Removing the add-on makes both modes free again; purchases stay in the save.
@@ -90,7 +90,7 @@ Each file starts with instructions: copy the English class, translate the second
 
 - The gun models do not move in Gimbal Aim; only the rounds leave at an angle.
 - Smart Lock only guides rounds at targets within the guidance arc in front of the vehicle. Outside it, rounds fire straight.
-- Built and tested on game version 2.3x with TweakXL 1.11.4 and Mod Settings 0.2.21.
+- Built and tested on game version 2.51 with TweakXL 1.13.2, Mod Settings 0.2.39 and Garage 2.0.0.
 
 ## Credits
 
